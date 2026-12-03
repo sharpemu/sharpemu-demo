@@ -24,6 +24,12 @@ When nobody is playing, the game plays itself.
 | Move the paddle | Left stick or D-pad | Arrow keys or A/D |
 | Back to the demo screen | Options | Tab |
 
+## PS5 Pro
+
+`param.json` sets the PS5 Pro enhanced bit (`0x00400000`) in `attribute3`. When `sceKernelIsTrinityMode` reports Pro mode, the game asks VideoOut for 119.88 Hz output (`sceVideoOutIsOutputSupported` and `sceVideoOutConfigureOutput` with mode `0xF`). If the display supports it, the game flips every vblank at 120 fps; otherwise it stays at 60 fps. In Pro mode the HUD shows `PRO` next to the frame counter.
+
+In SharpEmu, pick the PS5 Pro console model. The 119.88 Hz mode is offered only when the host display runs at 119 Hz or more.
+
 ## Layout
 
 | Path | Contents |
@@ -39,7 +45,7 @@ The build needs Python 3, [ps5-payload-sdk](https://github.com/ps5-payload-dev/s
 
 The build marks the ELF header with the PS5 OSABI (9) and ABI version (2), so SharpEmu detects it as PS5. The output remains a plain ELF, not a SELF container.
 
-Imports use the NIDs from SharpEmu's export catalog. The build generates temporary link-only stubs with the original library names; these are not included in the app folder. Source code still calls the readable function names, but `eboot.bin` imports NIDs, so no plain-symbol support is needed in the emulator.
+Imports use NIDs, the same values the SDK's `prospero-nid` tool computes from the function names. The build generates temporary link-only stubs with the original library names; these are not included in the app folder. Source code still calls the readable function names, but `eboot.bin` imports NIDs, so no plain-symbol support is needed in the emulator.
 
 ```sh
 export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk

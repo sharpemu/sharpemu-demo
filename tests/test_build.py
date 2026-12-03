@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import subprocess
 import tempfile
 import unittest
@@ -74,6 +75,10 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(build.main(), 7)
                 self.assertEqual(run.call_count, 1)
                 self.assertFalse((output / "eboot.bin").exists())
+
+    def test_param_marks_ps5_pro_support(self):
+        param = json.loads((build.ROOT / "static" / "param.json").read_text(encoding="utf-8"))
+        self.assertTrue(param["attribute3"] & 0x00400000)
 
 
 if __name__ == "__main__":

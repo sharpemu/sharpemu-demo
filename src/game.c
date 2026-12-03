@@ -781,7 +781,7 @@ static void draw_overlay(void)
     }
 }
 
-void game_render(int framesPerSecond)
+void game_render(int framesPerSecond, bool proMode)
 {
     draw_background();
     draw_frame();
@@ -802,7 +802,11 @@ void game_render(int framesPerSecond)
 
     char text[16];
     append_text(append_number(text, (uint32_t)framesPerSecond, 1), " FPS");
-    draw_text(ViewWidth - text_width(text, 1) - 4, ViewHeight - 10, text, 1, rgb(60, 72, 120));
+    int x = ViewWidth - text_width(text, 1) - 4;
+    draw_text(x, ViewHeight - 10, text, 1, rgb(60, 72, 120));
+    if (proMode) {
+        draw_text(x - text_width("PRO ", 1), ViewHeight - 10, "PRO", 1, electric());
+    }
 }
 
 void game_init(uint32_t seed)

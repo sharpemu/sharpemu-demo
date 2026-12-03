@@ -29,6 +29,7 @@ IMPORTS = {
         "sceKernelGetProcessTime": "4J2sUJmuHZQ",
         "sceKernelCreateEqueue": "D0OdFMjp46I",
         "sceKernelWaitEqueue": "fzyMKs9kim0",
+        "sceKernelIsTrinityMode": "tU5e3f9gSiU",
     },
     "libSceVideoOut": {
         "sceVideoOutOpen": "Up36PTk687E",
@@ -37,6 +38,9 @@ IMPORTS = {
         "sceVideoOutSubmitFlip": "U46NwOiJpys",
         "sceVideoOutSetBufferAttribute2": "PjS5uASwcV8",
         "sceVideoOutRegisterBuffers2": "rKBUtgRrtbk",
+        "sceVideoOutInitializeOutputOptions": "+I4K03i3EL0",
+        "sceVideoOutIsOutputSupported": "Nv8c-Kb+DUM",
+        "sceVideoOutConfigureOutput": "w0hLuNarQxY",
     },
     "libSceSystemService": {"sceSystemServiceHideSplashScreen": "Vo5V8KAwCmk"},
     "libSceUserService": {

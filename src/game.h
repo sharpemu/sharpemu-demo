@@ -19,7 +19,7 @@ extern uint32_t canvas[ViewHeight][ViewWidth];
 
 void game_init(uint32_t seed);
 void game_update(float dt, const Input *input);
-void game_render(int framesPerSecond);
+void game_render(int framesPerSecond, bool proMode);
 
 void platform_set_light_bar(uint32_t color);
 

@@ -11,6 +11,10 @@ typedef struct VideoAttribute {
     uint8_t reserved[80];
 } VideoAttribute;
 
+typedef struct VideoOutputOptions {
+    uint8_t reserved[64];
+} VideoOutputOptions;
+
 typedef struct KernelEvent {
     uint64_t ident;
     int16_t filter;
@@ -41,7 +45,11 @@ int sceKernelUsleep(unsigned int);
 uint64_t sceKernelGetProcessTime(void);
 int sceKernelCreateEqueue(void **, const char *);
 int sceKernelWaitEqueue(void *, KernelEvent *, int, int *, unsigned int *);
+int sceKernelIsTrinityMode(void);
 int sceVideoOutOpen(int, int, int, const void *);
+int sceVideoOutInitializeOutputOptions(VideoOutputOptions *);
+int sceVideoOutIsOutputSupported(int, uint64_t, const VideoOutputOptions *, void *, uint64_t);
+int sceVideoOutConfigureOutput(int, uint64_t, const VideoOutputOptions *, void *, uint64_t);
 int sceVideoOutSetFlipRate(int, int);
 int sceVideoOutAddFlipEvent(void *, int, void *);
 int sceVideoOutSubmitFlip(int, int, uint32_t, int64_t);
@@ -79,6 +87,12 @@ enum {
     ScreenHeight = ViewHeight * Scale,
     TileWidth = 512,
     TileHeight = 128,
+};
+
+enum {
+    OutputMode119_88Hz = 0xF,
+    StandardRefreshRate = 60,
+    HighRefreshRate = 120,
 };
 
 enum {
@@ -176,6 +190,17 @@ static void read_input(Input *input)
     previousButtons = data.buttons;
 }
 
+static int configure_refresh_rate(int video, bool proMode)
+{
+    VideoOutputOptions options;
+    if (!proMode || sceVideoOutInitializeOutputOptions(&options) != 0 ||
+        sceVideoOutIsOutputSupported(video, OutputMode119_88Hz, &options, 0, 0) != 1 ||
+        sceVideoOutConfigureOutput(video, OutputMode119_88Hz, &options, 0, 0) != 0) {
+        return StandardRefreshRate;
+    }
+    return HighRefreshRate;
+}
+
 int demo_main(void)
 {
     static VideoBuffer buffers[2];
@@ -192,6 +217,8 @@ int demo_main(void)
     if (video < 0) {
         return 1;
     }
+    bool proMode = sceKernelIsTrinityMode() != 0;
+    int refreshRate = configure_refresh_rate(video, proMode);
     if (sceKernelAllocateMainDirectMemory(size, 0x20000, 3, &physical) ||
         sceKernelMapDirectMemory(&memory, size, 0x33, 0, physical, 0x20000)) {
         return 2;
@@ -213,7 +240,7 @@ int demo_main(void)
 
     uint64_t fpsStart = last;
     int fpsFrames = 0;
-    int framesPerSecond = 60;
+    int framesPerSecond = refreshRate;
     for (uint32_t frame = 0;; frame++) {
         uint64_t now = sceKernelGetProcessTime();
         float dt = (float)(now - last) * 1e-6f;
@@ -223,7 +250,7 @@ int demo_main(void)
         Input input;
         read_input(&input);
         game_update(dt, &input);
-        game_render(framesPerSecond);
+        game_render(framesPerSecond, proMode);
 
         int index = (int)(frame & 1);
         present_canvas((uint32_t *)buffers[index].data);
@@ -234,7 +261,7 @@ int demo_main(void)
             unsigned int timeout = 100000;
             sceKernelWaitEqueue(flipQueue, &event, 1, &count, &timeout);
         } else {
-            sceKernelUsleep(16000);
+            sceKernelUsleep(1000000u / (unsigned int)refreshRate);
         }
 
         fpsFrames++;

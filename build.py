@@ -7,6 +7,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pkg
+
 ROOT = Path(__file__).resolve().parent
 SOURCES = ["src/main.c", "src/game.c"]
 STATIC_FILES = ["param.json", "icon0.png", "pic0.png"]
@@ -67,6 +69,7 @@ def main() -> int:
     parser.add_argument("output", type=Path, help="folder that receives eboot.bin and sce_sys/, outside the repository")
     parser.add_argument("--sdk", type=Path, default=os.environ.get("PS5_PAYLOAD_SDK"),
                         help="ps5-payload-sdk folder (default: $PS5_PAYLOAD_SDK)")
+    parser.add_argument("--pkg", type=Path, help="also pack the app folder into this PS5 fake package")
     args = parser.parse_args()
 
     if args.sdk is None:
@@ -78,6 +81,9 @@ def main() -> int:
     output = args.output.resolve()
     if output == ROOT or ROOT in output.parents:
         parser.error("the output folder must be outside the repository")
+    package = args.pkg.resolve() if args.pkg is not None else None
+    if package is not None and (package == ROOT or ROOT in package.parents or package == output or output in package.parents):
+        parser.error("the package must be outside the repository and the output folder")
 
     sce_sys = output / "sce_sys"
     shutil.rmtree(sce_sys, ignore_errors=True)
@@ -127,6 +133,11 @@ def main() -> int:
 
     print(f"{output / 'eboot.bin'}")
     print(f"{sce_sys}")
+    if package is not None:
+        files = [("eboot.bin", (output / "eboot.bin").read_bytes())]
+        files += [(f"sce_sys/{name}", (sce_sys / name).read_bytes()) for name in STATIC_FILES]
+        pkg.write_package(package, files)
+        print(f"{package}")
     return 0
 
 

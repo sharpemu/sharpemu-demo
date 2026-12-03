@@ -30,13 +30,13 @@ jobs:
           sudo unzip -q -d /opt "$RUNNER_TEMP/ps5-payload-sdk.zip"
 
       - name: Build
-        run: python3 build.py "$RUNNER_TEMP/sharpemu-demo"
+        run: python3 build.py "$RUNNER_TEMP/sharpemu-demo" --pkg "$RUNNER_TEMP/sharpemu-demo.pkg"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: sharpemu-demo
-          path: ${{ runner.temp }}/sharpemu-demo/
+          path: ${{ runner.temp }}/sharpemu-demo.pkg
           if-no-files-found: error
 
   create-release:
@@ -56,15 +56,13 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: sharpemu-demo
-          path: sharpemu-demo
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${GITHUB_SHA::7}"
-          (cd sharpemu-demo && zip -qr ../sharpemu-demo.zip .)
-          gh release create "$tag" sharpemu-demo.zip \
+          gh release create "$tag" sharpemu-demo.pkg \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Automatic SharpEmu Demo build ($tag)" \

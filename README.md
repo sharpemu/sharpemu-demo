@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  A small Breakout game for the PS5, built as a single self-contained ELF.
+  A small Breakout game for the PS5, shipped as a PS5 package.
 </p>
 
 It needs no data files. The font, graphics and game logic are all in the source. The game draws on the CPU into a 480x270 buffer and scales it 4x into a 1920x1080 tiled VideoOut buffer.
@@ -37,7 +37,8 @@ In SharpEmu, pick the PS5 Pro console model. The 119.88 Hz mode is offered only 
 | `src/game.c`, `src/game.h` | Game logic and drawing, with no platform code |
 | `src/main.c` | PS5 entry point, VideoOut, pad input and timing |
 | `static/` | Metadata, icons and background, copied into `sce_sys/` |
-| `build.py` | Builds the app folder |
+| `build.py` | Builds the app folder and, with `--pkg`, the package |
+| `pkg.py` | Writes the PS5 package |
 
 ## Building
 
@@ -49,10 +50,10 @@ Imports use NIDs, the same values the SDK's `prospero-nid` tool computes from th
 
 ```sh
 export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
-python3 build.py /path/to/sharpemu-demo
+python3 build.py /path/to/sharpemu-demo --pkg /path/to/sharpemu-demo.pkg
 ```
 
-The output folder must be outside the repository. SharpEmu opens it like a game dump:
+The output folder and the package must be outside the repository. SharpEmu opens the folder like a game dump:
 
 ```text
 sharpemu-demo/
@@ -63,9 +64,20 @@ sharpemu-demo/
     pic0.png
 ```
 
+## Package
+
+`sharpemu-demo.pkg` is a fake PS5 package with the same files. Its layout is:
+
+- an `\x7FFIH` header, marked as a fake package;
+- a CNT container with `param.json`, `icon0.png` and `pic0.png`;
+- a plain outer PFS (seed `PPRPLAIN-NOAUTH!`) holding `pfs_image.dat` and `naps_pkg_layout.dat`;
+- an inner PFS image under `uroot/`, stored uncompressed in 256 KiB NAPS blocks.
+
+The package is not signed. SharpEmu lists it in the game library and runs it in place, without installing it. The package has not been tested on PS5 hardware.
+
 ## CI
 
-Every push and pull request builds the app folder and uploads it as the `sharpemu-demo` artifact. Every push to the default branch also publishes a release tagged with the short commit hash, with `sharpemu-demo.zip` attached. SharpEmu downloads that zip during its build.
+Every push and pull request builds the package and uploads it as the `sharpemu-demo` artifact. Every push to the default branch also publishes a release tagged with the short commit hash, with `sharpemu-demo.pkg` attached. SharpEmu downloads that package during its build: set `SharpEmuDemoTag` in `SharpEmu.CLI.csproj` to the release tag.
 
 ## License
 

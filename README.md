@@ -38,15 +38,23 @@ In SharpEmu, pick the PS5 Pro console model. The 119.88 Hz mode is offered only 
 | `src/main.c` | PS5 entry point, VideoOut, pad input and timing |
 | `static/` | Metadata, icons and background, copied into `sce_sys/` |
 | `build.py` | Builds the app folder and, with `--pkg`, the package |
+| `ps5_elf.py` | Rewrites the linker output into the PS5 executable layout and checks it |
 | `pkg.py` | Writes the PS5 package |
 
 ## Building
 
 The build needs Python 3, [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) (v0.43) and LLVM 18 or newer. It does not use the SDK's libc or startup files, so the ELF only imports `libkernel`, `libSceVideoOut`, `libSceSystemService`, `libSceUserService` and `libScePad`.
 
-The build marks the ELF header with the PS5 OSABI (9) and ABI version (2), so SharpEmu detects it as PS5. The output remains a plain ELF, not a SELF container.
+`eboot.bin` uses the layout of retail PS5 executables. After linking, `ps5_elf.py` rewrites the linker output:
 
-Imports use NIDs, the same values the SDK's `prospero-nid` tool computes from the function names. The build generates temporary link-only stubs with the original library names; these are not included in the app folder. Source code still calls the readable function names, but `eboot.bin` imports NIDs, so no plain-symbol support is needed in the emulator.
+- the ELF type becomes `0xFE10`, with the FreeBSD OSABI (9) and PS5 ABI version (2);
+- the code segment is execute-only and every segment starts on a 16 KiB page;
+- imports are named `NID#library#module` and declared through the PS5 module and library entries of the dynamic table;
+- a process parameter segment is added.
+
+Code and data bytes are not changed. The build then checks the result against the rules PS5 loaders apply, and the SDK's `make_fself.py` wraps it in a fake SELF.
+
+Imports use NIDs, the same values the SDK's `prospero-nid` tool computes from the function names. The build links against temporary stubs with the original library names; they are not part of the app folder.
 
 ```sh
 export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk

@@ -38,6 +38,25 @@ typedef struct PadData {
     uint8_t rest[112];
 } PadData;
 
+typedef struct ProcessParam {
+    uint64_t size;
+    uint32_t magic;
+    uint32_t entryCount;
+    uint32_t sdkVersion;
+    uint32_t unknown14;
+    uint64_t reserved[8];
+    uint64_t unknown58;
+} ProcessParam;
+
+__attribute__((section(".process_param"), used, aligned(8))) const ProcessParam processParam = {
+    .size = sizeof(ProcessParam),
+    .magic = 0x4942524Fu,
+    .entryCount = 5,
+    .sdkVersion = 0x08050001u,
+    .unknown14 = 0x02000009u,
+    .unknown58 = 1,
+};
+
 int sceSystemServiceHideSplashScreen(void);
 int sceKernelAllocateMainDirectMemory(size_t, size_t, int, intptr_t *);
 int sceKernelMapDirectMemory(void **, size_t, int, int, intptr_t, size_t);

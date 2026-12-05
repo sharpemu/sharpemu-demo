@@ -9,7 +9,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 import build
+import elf_fixture
 import pkg
+import ps5_elf
+
+SELF_PREFIX = 32
 
 
 def read_dirents(data):
@@ -99,9 +103,48 @@ def read_package(data):
     return cnt[0x40:0x40 + pkg.CNT_CONTENT_ID_SIZE].decode("ascii"), entries, files
 
 
+def fake_sdk(root, with_make_fself=True):
+    sdk = root / "sdk"
+    clang = build.compiler(sdk)
+    clang.parent.mkdir(parents=True)
+    clang.touch()
+    if with_make_fself:
+        script = build.make_fself_path(sdk)
+        script.parent.mkdir(parents=True)
+        script.touch()
+    return sdk
+
+
+def fake_toolchain(test, linked):
+    def run(command):
+        if str(command[1]).endswith("make_fself.py"):
+            test.assertEqual(command[2:4], ["--ptype", "fake"])
+            Path(command[5]).write_bytes(build.SELF_MAGIC + bytes(SELF_PREFIX - 4) + Path(command[4]).read_bytes())
+            return subprocess.CompletedProcess(command, 0)
+        if "-shared" in command:
+            assembly = next(Path(argument) for argument in command if argument.endswith(".S"))
+            text = assembly.read_text(encoding="ascii")
+            for nid in build.IMPORTS[assembly.stem].values():
+                test.assertIn(f'.global "{nid}"', text)
+            test.assertIn(f"-Wl,-soname,{assembly.stem}.prx", command)
+            Path(command[command.index("-o") + 1]).write_bytes(b"stub")
+        else:
+            aliases = Path(command[command.index("-include") + 1]).read_text(encoding="ascii")
+            for symbols in build.IMPORTS.values():
+                for name, nid in symbols.items():
+                    test.assertIn(f'.set {name}, \\"{nid}\\"', aliases)
+            test.assertEqual(sum(argument.endswith(".so") for argument in command), len(build.IMPORTS))
+            for flag in build.LINK_FLAGS:
+                test.assertIn(flag, command)
+            Path(command[command.index("-o") + 1]).write_bytes(linked)
+        return subprocess.CompletedProcess(command, 0)
+
+    return run
+
+
 class BuildTests(unittest.TestCase):
     def test_ps5_header_and_invalid_compiler_outputs(self):
-        valid = b"\x7fELF\x02\x01\x01\x00\x00" + bytes(9) + b"\x3e\x00" + bytes(44)
+        valid = elf_fixture.build_input(imports=build.IMPORTS)
         fixtures = [
             (valid, 0),
             (valid[:63], 1),
@@ -110,39 +153,24 @@ class BuildTests(unittest.TestCase):
             (valid[:5] + b"\x02" + valid[6:], 1),
             (valid[:18] + b"\xb7\x00" + valid[20:], 1),
         ]
-        for original, expected_result in fixtures:
-            with self.subTest(header=original), tempfile.TemporaryDirectory() as temporary:
+        for linked, expected_result in fixtures:
+            with self.subTest(header=linked[:20]), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
-                sdk = root / "sdk"
-                clang = build.compiler(sdk)
-                clang.parent.mkdir(parents=True)
-                clang.touch()
+                sdk = fake_sdk(root)
                 output = root / "app"
-
-                def compile_demo(command):
-                    if "-shared" in command:
-                        assembly = next(Path(argument) for argument in command if argument.endswith(".S"))
-                        symbols = build.IMPORTS[assembly.stem]
-                        text = assembly.read_text(encoding="ascii")
-                        for nid in symbols.values():
-                            self.assertIn(f'.global "{nid}"', text)
-                        self.assertIn(f"-Wl,-soname,{assembly.stem}.sprx", command)
-                    else:
-                        aliases = Path(command[command.index("-include") + 1]).read_text(encoding="ascii")
-                        for symbols in build.IMPORTS.values():
-                            for name, nid in symbols.items():
-                                self.assertIn(f'.set {name}, \\"{nid}\\"', aliases)
-                        self.assertEqual(sum(argument.endswith(".so") for argument in command), len(build.IMPORTS))
-                    Path(command[command.index("-o") + 1]).write_bytes(original)
-                    return subprocess.CompletedProcess(command, 0)
-
                 with patch("sys.argv", ["build.py", str(output), "--sdk", str(sdk)]), \
-                        patch("build.subprocess.run", side_effect=compile_demo), \
+                        patch("build.subprocess.run", side_effect=fake_toolchain(self, linked)), \
                         contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                     self.assertEqual(build.main(), expected_result)
 
-                expected = original[:7] + b"\x09\x02" + original[9:] if expected_result == 0 else original
-                self.assertEqual((output / "eboot.bin").read_bytes(), expected)
+                eboot = output / "eboot.bin"
+                self.assertEqual(eboot.exists(), expected_result == 0)
+                if expected_result == 0:
+                    data = eboot.read_bytes()
+                    self.assertTrue(data.startswith(build.SELF_MAGIC))
+                    embedded = data[SELF_PREFIX:]
+                    self.assertEqual(ps5_elf.verify(embedded), [])
+                    self.assertEqual(elf_fixture.Image(embedded).type, 0xFE10)
                 for name in build.STATIC_FILES:
                     self.assertEqual((output / "sce_sys" / name).exists(), expected_result == 0)
                     if expected_result == 0:
@@ -151,13 +179,21 @@ class BuildTests(unittest.TestCase):
                     self.assertEqual({file.name for file in (output / "sce_sys").iterdir()},
                                      {"param.json", "icon0.png", "pic0.png"})
 
+    def test_missing_make_fself_is_reported(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            sdk = fake_sdk(root, with_make_fself=False)
+            errors = io.StringIO()
+            with patch("sys.argv", ["build.py", str(root / "app"), "--sdk", str(sdk)]), \
+                    patch("build.subprocess.run") as run, contextlib.redirect_stderr(errors):
+                self.assertEqual(build.main(), 1)
+            run.assert_not_called()
+            self.assertIn(str(build.make_fself_path(sdk.resolve())), errors.getvalue())
+
     def test_link_failure_is_returned(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            sdk = root / "sdk"
-            clang = build.compiler(sdk)
-            clang.parent.mkdir(parents=True)
-            clang.touch()
+            sdk = fake_sdk(root)
             output = root / "app"
             with patch("sys.argv", ["build.py", str(output), "--sdk", str(sdk)]), \
                     patch("build.subprocess.run", side_effect=[subprocess.CompletedProcess([], 7)]) as run:
@@ -186,19 +222,11 @@ class BuildTests(unittest.TestCase):
             pkg.build_package(files)
 
     def test_build_writes_package(self):
-        valid = b"\x7fELF\x02\x01\x01\x00\x00" + bytes(9) + b"\x3e\x00" + bytes(44)
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            sdk = root / "sdk"
-            clang = build.compiler(sdk)
-            clang.parent.mkdir(parents=True)
-            clang.touch()
+            sdk = fake_sdk(root)
             output = root / "app"
             package = root / "sharpemu-demo.pkg"
-
-            def compile_demo(command):
-                Path(command[command.index("-o") + 1]).write_bytes(valid)
-                return subprocess.CompletedProcess(command, 0)
 
             for rejected in (output / "demo.pkg", build.ROOT / "demo.pkg"):
                 with self.subTest(package=rejected), \
@@ -206,15 +234,16 @@ class BuildTests(unittest.TestCase):
                         contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                     build.main()
 
+            linked = elf_fixture.build_input(imports=build.IMPORTS)
             with patch("sys.argv", ["build.py", str(output), "--sdk", str(sdk), "--pkg", str(package)]), \
-                    patch("build.subprocess.run", side_effect=compile_demo), \
+                    patch("build.subprocess.run", side_effect=fake_toolchain(self, linked)), \
                     contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(build.main(), 0)
 
             param = (build.ROOT / "static" / "param.json").read_bytes()
             content_id, _, files = read_package(package.read_bytes())
             self.assertEqual(content_id, json.loads(param)["contentId"])
-            self.assertEqual(files["eboot.bin"], valid[:7] + b"\x09\x02" + valid[9:])
+            self.assertEqual(files["eboot.bin"], (output / "eboot.bin").read_bytes())
             for name in build.STATIC_FILES:
                 self.assertEqual(files[f"sce_sys/{name}"], (build.ROOT / "static" / name).read_bytes())
 

@@ -58,7 +58,7 @@ Imports use NIDs, the same values the SDK's `prospero-nid` tool computes from th
 
 ```sh
 export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
-python3 build.py /path/to/sharpemu-demo --pkg /path/to/sharpemu-demo.pkg
+python3 build.py /path/to/sharpemu-demo --pkg /path/to/IV0000-SEMU00001_00-SHARPEMUDEMO0000.pkg
 ```
 
 The output folder and the package must be outside the repository. SharpEmu opens the folder like a game dump:
@@ -74,7 +74,7 @@ sharpemu-demo/
 
 ## Package
 
-`sharpemu-demo.pkg` is a fake PS5 package with the same files. Its layout is:
+`IV0000-SEMU00001_00-SHARPEMUDEMO0000.pkg` is a fake PS5 package with the same files, named after its content ID like retail packages. Its layout is:
 
 - an `\x7FFIH` header, marked as a fake package;
 - a CNT container with `param.json`, `icon0.png` and `pic0.png`;
@@ -85,7 +85,7 @@ The package is not signed. SharpEmu lists it in the game library and runs it in 
 
 ## CI
 
-Every push and pull request builds the package and uploads it as the `sharpemu-demo` artifact. Every push to the default branch also publishes a release tagged with the short commit hash, with `sharpemu-demo.pkg` attached. SharpEmu downloads that package during its build: set `SharpEmuDemoTag` in `SharpEmu.CLI.csproj` to the release tag.
+Every push and pull request builds the package and uploads it as the `sharpemu-demo` artifact. Every push to the default branch also publishes a release tagged with the short commit hash, with `IV0000-SEMU00001_00-SHARPEMUDEMO0000.pkg` attached. SharpEmu downloads that package during its build: set `SharpEmuDemoTag` in `SharpEmu.CLI.csproj` to the release tag.
 
 ## Trademarks
 

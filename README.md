@@ -85,7 +85,7 @@ The package is not signed. SharpEmu lists it in the game library and runs it in 
 
 ## CI
 
-Every push and pull request builds the package and uploads it as the `sharpemu-demo` artifact. Every push to the default branch also publishes a release tagged with the short commit hash, with `IV0000-SEMU00001_00-SHARPEMUDEMO0000.pkg` attached. SharpEmu downloads that package during its build: set `SharpEmuDemoTag` in `SharpEmu.CLI.csproj` to the release tag.
+Every push and pull request builds the package and the app folder, and uploads them as the `sharpemu-demo` and `sharpemu-demo-app` artifacts. Every push to the default branch also publishes a release tagged with the short commit hash, with `IV0000-SEMU00001_00-SHARPEMUDEMO0000.pkg` and `SEMU00001.zip` attached. The zip holds the app folder without a package: `SEMU00001/eboot.bin` and `SEMU00001/sce_sys/`. SharpEmu downloads that package during its build: set `SharpEmuDemoTag` in `SharpEmu.CLI.csproj` to the release tag.
 
 ## Trademarks
 

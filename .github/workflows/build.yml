@@ -8,6 +8,7 @@ on:
 env:
   PS5_PAYLOAD_SDK_VERSION: v0.43
   PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk
+  TITLE_ID: SEMU00001
   PKG_NAME: IV0000-SEMU00001_00-SHARPEMUDEMO0000.pkg
 
 jobs:
@@ -31,13 +32,20 @@ jobs:
           sudo unzip -q -d /opt "$RUNNER_TEMP/ps5-payload-sdk.zip"
 
       - name: Build
-        run: python3 build.py "$RUNNER_TEMP/sharpemu-demo" --pkg "$RUNNER_TEMP/$PKG_NAME"
+        run: python3 build.py "$RUNNER_TEMP/$TITLE_ID" --pkg "$RUNNER_TEMP/$PKG_NAME"
 
-      - name: Upload artifact
+      - name: Upload package
         uses: actions/upload-artifact@v7
         with:
           name: sharpemu-demo
           path: ${{ runner.temp }}/${{ env.PKG_NAME }}
+          if-no-files-found: error
+
+      - name: Upload app folder
+        uses: actions/upload-artifact@v7
+        with:
+          name: sharpemu-demo-app
+          path: ${{ runner.temp }}/${{ env.TITLE_ID }}/
           if-no-files-found: error
 
   create-release:
@@ -53,17 +61,24 @@ jobs:
       group: create-release
       cancel-in-progress: false
     steps:
-      - name: Download artifact
+      - name: Download package
         uses: actions/download-artifact@v8
         with:
           name: sharpemu-demo
+
+      - name: Download app folder
+        uses: actions/download-artifact@v8
+        with:
+          name: sharpemu-demo-app
+          path: ${{ env.TITLE_ID }}
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${GITHUB_SHA::7}"
-          gh release create "$tag" "$PKG_NAME" \
+          zip -qr "$TITLE_ID.zip" "$TITLE_ID"
+          gh release create "$tag" "$PKG_NAME" "$TITLE_ID.zip" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Automatic SharpEmu Demo build ($tag)" \

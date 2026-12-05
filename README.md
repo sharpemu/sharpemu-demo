@@ -87,6 +87,10 @@ The package is not signed. SharpEmu lists it in the game library and runs it in 
 
 Every push and pull request builds the package and uploads it as the `sharpemu-demo` artifact. Every push to the default branch also publishes a release tagged with the short commit hash, with `sharpemu-demo.pkg` attached. SharpEmu downloads that package during its build: set `SharpEmuDemoTag` in `SharpEmu.CLI.csproj` to the release tag.
 
+## Trademarks
+
+Not affiliated with or endorsed by Sony Interactive Entertainment. PlayStation and PS5 are trademarks of Sony Interactive Entertainment Inc.
+
 ## License
 
 Code: GPL-2.0-or-later. See [LICENSE](LICENSE.txt).
